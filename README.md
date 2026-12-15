@@ -41,6 +41,7 @@ Wiki: https://github.com/flame/how-to-optimize-gemm/wiki
 | `MMult_4x4_17.c` | Replaces the compatibility layer with direct NEON and unrolls K by two with independent accumulators. |
 | `MMult_4x4_18.c` | Tunes block sizes and reschedules loads and FMAs. |
 | `MMult_8x4_1.c` | Expands the microkernel to 8×4 and aligns packed buffers to 64 bytes. |
+| `MMult_omp_8x4_1.c` | Parallelizes the outer row-block loop with OpenMP, uses 128-row blocks, and requests user-initiated QoS on each worker. |
 
 # Comparisons
 
@@ -75,17 +76,43 @@ make -C src/HowToOptimizeGemm run OLD=MMult0 NEW=MMult_8x4_1 SKIP_OLD=0
 The flags are independent: use `SKIP_OLD=1 SKIP_NEW=1` to reuse both results files.
 
 When benchmarking either implementation, names containing lowercase `omp` use
-`OMP_NUM_THREADS` (default: 4); other names use one thread. For example:
+`OMP_NUM_THREADS` (default: 4). For example:
 
 ```sh
 make -C src/HowToOptimizeGemm run OLD=MMult_8x4_1 NEW=MMult_omp_8x4_1 OMP_NUM_THREADS=4
 ```
 
-OpenBLAS remains single-threaded. Names containing lowercase `omp` also enable
+Names containing `OpenBLAS_mt` use `OPENBLAS_NUM_THREADS` (default: 4):
+
+```sh
+make -C src/HowToOptimizeGemm run OLD=MMult_omp_8x4_1 NEW=MMult_OpenBLAS_mt OPENBLAS_NUM_THREADS=4
+```
+
+For these names, the benchmark also sets `OMP_NUM_THREADS` and `GOTO_NUM_THREADS`
+to the same count to support different OpenBLAS threading backends. Other
+implementations run with these thread counts set to 1, except the `omp` versions
+described above.
+
+`MMult_OpenBLAS` remains single-threaded. Names containing lowercase `omp` also enable
 OpenMP compiler and linker flags automatically, using Homebrew's `libomp` at
 `/opt/homebrew/opt/libomp`. Override `OMP_PREFIX` if it is installed elsewhere.
 
+## Single-threaded benchmarks
+
 ### Against naive implementation
+
 ![MMult0 versus MMult 8×4](figures/compare_MMult0_MMult_8x4_1.png)
-### Against OpenBLAS (single-threaded)
+
+### Against OpenBLAS
+
 ![MMult 8×4 versus Open BLAS](figures/compare_MMult_8x4_1_MMult_OpenBLAS.png)
+
+## Multi-threaded benchmarks
+
+### Against naive implementation
+
+![MMult0 versus OpenMP MMult 8×4](figures/compare_MMult0_MMult_omp_8x4_1.png)
+
+### Against multi-threaded OpenBLAS
+
+![Multi-threaded OpenBLAS versus OpenMP MMult 8×4](figures/compare_MMult_OpenBLAS_mt_MMult_omp_8x4_1.png)

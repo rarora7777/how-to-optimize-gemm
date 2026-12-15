@@ -6,8 +6,11 @@ NEW  ?= MMult_OpenBLAS
 SKIP_OLD ?= 1
 SKIP_NEW ?= 0
 OMP_NUM_THREADS ?= 4
+OPENBLAS_NUM_THREADS ?= 4
 # OLD is passed as NEW when benchmarking it, so this applies to both versions.
-BENCH_THREADS = $(if $(findstring omp,$(NEW)),$(OMP_NUM_THREADS),1)
+BENCH_BLAS_THREADS = $(if $(findstring OpenBLAS_mt,$(NEW)),$(OPENBLAS_NUM_THREADS),1)
+# OpenBLAS builds using OpenMP also need OMP_NUM_THREADS set to the BLAS count.
+BENCH_THREADS = $(if $(findstring omp,$(NEW)),$(OMP_NUM_THREADS),$(BENCH_BLAS_THREADS))
 #
 # sample makefile
 #
@@ -51,7 +54,7 @@ test_MMult.x: $(TEST_OBJS) $(UTIL) parameters.h
 benchmark:
 	$(MAKE) all
 	echo "version = '$(NEW)';" > output_$(NEW).m
-	OMP_NUM_THREADS=$(BENCH_THREADS) GOTO_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 ./test_MMult.x >> output_$(NEW).m
+	OMP_NUM_THREADS=$(BENCH_THREADS) GOTO_NUM_THREADS=$(BENCH_BLAS_THREADS) OPENBLAS_NUM_THREADS=$(BENCH_BLAS_THREADS) ./test_MMult.x >> output_$(NEW).m
 
 run:
 ifneq ($(SKIP_OLD),1)

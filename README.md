@@ -43,6 +43,48 @@ Wiki: https://github.com/flame/how-to-optimize-gemm/wiki
 | `MMult_8x4_1.c` | Expands the microkernel to 8×4 and aligns packed buffers to 64 bytes. |
 
 # Comparisons
+
+Run a comparison from the repository root, passing implementation names without
+the `.c` extension:
+
+```sh
+make -C src/HowToOptimizeGemm run OLD=MMult0 NEW=MMult_8x4_1
+python3 src/HowToOptimizeGemm/PlotAll.py
+```
+
+By default, `run` benchmarks `NEW` and compares its output with the existing
+`output_<OLD>.m` results file, which must already exist. Omitted arguments default
+to `OLD=MMult_8x4_1` and `NEW=MMult_OpenBLAS`.
+
+Add `SKIP_NEW=1` to skip rebuilding and benchmarking `NEW` and reuse its existing
+`output_<NEW>.m` file, which must already exist:
+
+```sh
+make -C src/HowToOptimizeGemm run OLD=MMult0 NEW=MMult_8x4_1 SKIP_NEW=1
+```
+
+By default (`SKIP_NEW=0`), results for `NEW` are regenerated.
+
+`SKIP_OLD=1` is the default and reuses existing results for `OLD`. Set
+`SKIP_OLD=0` to rebuild and benchmark `OLD` as well:
+
+```sh
+make -C src/HowToOptimizeGemm run OLD=MMult0 NEW=MMult_8x4_1 SKIP_OLD=0
+```
+
+The flags are independent: use `SKIP_OLD=1 SKIP_NEW=1` to reuse both results files.
+
+When benchmarking either implementation, names containing lowercase `omp` use
+`OMP_NUM_THREADS` (default: 4); other names use one thread. For example:
+
+```sh
+make -C src/HowToOptimizeGemm run OLD=MMult_8x4_1 NEW=MMult_omp_8x4_1 OMP_NUM_THREADS=4
+```
+
+OpenBLAS remains single-threaded. Names containing lowercase `omp` also enable
+OpenMP compiler and linker flags automatically, using Homebrew's `libomp` at
+`/opt/homebrew/opt/libomp`. Override `OMP_PREFIX` if it is installed elsewhere.
+
 ### Against naive implementation
 ![MMult0 versus MMult 8×4](figures/compare_MMult0_MMult_8x4_1.png)
 ### Against OpenBLAS (single-threaded)

@@ -73,14 +73,19 @@ void PackMatrixA(int k, double *a, int lda, double *a_to)
   for (j = 0; j < k; j++)
   { /* loop over columns of A */
     double
-        *a_ij_pntr = &A(0, j);
+        *a_ij_ptr = &A(0, j);
 
-    *a_to = *a_ij_pntr;
-    *(a_to + 1) = *(a_ij_pntr + 1);
-    *(a_to + 2) = *(a_ij_pntr + 2);
-    *(a_to + 3) = *(a_ij_pntr + 3);
+    *a_to = *a_ij_ptr;
+    *(a_to + 1) = *(a_ij_ptr + 1);
+    *(a_to + 2) = *(a_ij_ptr + 2);
+    *(a_to + 3) = *(a_ij_ptr + 3);
 
-    a_to += 4;
+    *(a_to + 4) = *(a_ij_ptr + 4);
+    *(a_to + 5) = *(a_ij_ptr + 5);
+    *(a_to + 6) = *(a_ij_ptr + 6);
+    *(a_to + 7) = *(a_ij_ptr + 7);
+
+    a_to += 8;
   }
 }
 
@@ -88,22 +93,20 @@ void PackMatrixB(int k, double *b, int ldb, double *b_to)
 {
   int i;
   double
-      *b_i0_pntr = &B(0, 0),
-      *b_i1_pntr = &B(0, 1),
-      *b_i2_pntr = &B(0, 2), *b_i3_pntr = &B(0, 3);
+      *b_i0_ptr = &B(0, 0),
+      *b_i1_ptr = &B(0, 1),
+      *b_i2_ptr = &B(0, 2), *b_i3_ptr = &B(0, 3);
 
   for (i = 0; i < k; i++)
   { /* loop over rows of B */
-    *b_to++ = *b_i0_pntr++;
-    *b_to++ = *b_i1_pntr++;
-    *b_to++ = *b_i2_pntr++;
-    *b_to++ = *b_i3_pntr++;
+    *b_to++ = *b_i0_ptr++;
+    *b_to++ = *b_i1_ptr++;
+    *b_to++ = *b_i2_ptr++;
+    *b_to++ = *b_i3_ptr++;
   }
 }
 
 // #include "sse2neon.h" // SSE2NEON
-#include <arm_neon.h> // ARM NEON intrinsics
-
 #include <arm_neon.h> // ARM NEON intrinsics
 
 typedef union

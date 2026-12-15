@@ -1,3 +1,4 @@
+#include <omp.h>
 #include <pthread.h>
 #include <sys/qos.h>
 
@@ -25,7 +26,7 @@ void MY_MMult(int m, int n, int k, double *a, int lda,
               double *b, int ldb,
               double *c, int ldc)
 {
-  int i, j, p, pb, ib;
+  int j, p, pb;
   static double packedB[kc * nb] __attribute__((aligned(64)));
 
   /* This time, we compute a mc x n block of C by a call to the InnerKernel */
@@ -33,19 +34,25 @@ void MY_MMult(int m, int n, int k, double *a, int lda,
   for (p = 0; p < k; p += kc)
   {
     pb = min(k - p, kc);
-    /* Pack B before workers read it; the parallel loop ends with a barrier. */
+    /* Pack B before workers read it; the parallel region ends with a barrier. */
     for (j = 0; j < n; j += 4)
       PackMatrixB(pb, &B(p, j), ldb, &packedB[j * pb]);
 
-    #pragma omp parallel private(ib)
+    #pragma omp parallel
     {
+      int thread = omp_get_thread_num();
+      int nthreads = omp_get_num_threads();
+      /* Divide eight-row tiles evenly, then cache-block each thread's range. */
+      int row_start = 8 * ((m / 8) * thread / nthreads);
+      int row_end = thread == nthreads - 1 ? m
+                      : 8 * ((m / 8) * (thread + 1) / nthreads);
+
       /* Encourage performance-core scheduling for each worker on macOS. */
       pthread_set_qos_class_self_np(QOS_CLASS_USER_INITIATED, 0);
 
-      #pragma omp for schedule(static)
-      for (i = 0; i < m; i += mc)
+      for (int i = row_start; i < row_end; i += mc)
       {
-        ib = min(m - i, mc);
+        int ib = min(row_end - i, mc);
         InnerKernel(ib, n, pb, &A(i, p), lda, packedB, pb, &C(i, 0), ldc);
       }
     }

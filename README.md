@@ -41,7 +41,10 @@ Wiki: https://github.com/flame/how-to-optimize-gemm/wiki
 | `MMult_4x4_17.c` | Replaces the compatibility layer with direct NEON and unrolls K by two with independent accumulators. |
 | `MMult_4x4_18.c` | Tunes block sizes and reschedules loads and FMAs. |
 | `MMult_8x4_1.c` | Expands the microkernel to 8×4 and aligns packed buffers to 64 bytes. |
-| `MMult_omp_8x4_1.c` | Parallelizes the outer row-block loop with OpenMP, uses 128-row blocks, and requests user-initiated QoS on each worker. |
+| `MMult_omp_8x4_1.c` | Divides eight-row-aligned ranges evenly across OpenMP workers, uses 128-row blocks, shares packed B, and requests user-initiated QoS on each worker. |
+| `MMult_omp_8x4_2.c` | Moves B packing into `InnerKernel`, with a private 16 KiB buffer per call reused across four-column panels. |
+| `MMult_OpenBLAS.c` | Calls OpenBLAS DGEMM with one thread. |
+| `MMult_OpenBLAS_mt.c` | Calls OpenBLAS DGEMM with the thread count selected by the benchmark environment. |
 
 # Comparisons
 
@@ -111,8 +114,8 @@ OpenMP compiler and linker flags automatically, using Homebrew's `libomp` at
 
 ### Against naive implementation
 
-![MMult0 versus OpenMP MMult 8×4](figures/compare_MMult0_MMult_omp_8x4_1.png)
+![MMult0 versus OpenMP MMult 8×4 version 2](figures/compare_MMult0_MMult_omp_8x4_2.png)
 
 ### Against multi-threaded OpenBLAS
 
-![Multi-threaded OpenBLAS versus OpenMP MMult 8×4](figures/compare_MMult_OpenBLAS_mt_MMult_omp_8x4_1.png)
+![Multi-threaded OpenBLAS versus OpenMP MMult 8×4 version 2](figures/compare_MMult_OpenBLAS_mt_MMult_omp_8x4_2.png)

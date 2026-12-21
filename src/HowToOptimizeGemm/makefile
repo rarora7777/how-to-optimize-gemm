@@ -7,6 +7,7 @@ SKIP_OLD ?= 1
 SKIP_NEW ?= 0
 OMP_NUM_THREADS ?= 4
 OPENBLAS_NUM_THREADS ?= 4
+VECLIB_MAXIMUM_THREADS ?= 4
 # OLD is passed as NEW when benchmarking it, so this applies to both versions.
 BENCH_BLAS_THREADS = $(if $(findstring OpenBLAS_mt,$(NEW)),$(OPENBLAS_NUM_THREADS),1)
 # OpenBLAS builds using OpenMP also need OMP_NUM_THREADS set to the BLAS count.
@@ -18,9 +19,16 @@ BENCH_THREADS = $(if $(findstring omp,$(NEW)),$(OMP_NUM_THREADS),$(BENCH_BLAS_TH
 CC         := clang
 LINKER     := $(CC)
 CFLAGS     := -O2 -Wall -march=armv8-a+fp+simd
-LDFLAGS    := -lm -L/opt/homebrew/opt/openblas/lib -lopenblas
+LDFLAGS    := -lm
 INCLUDE    := ../../sse2neon
-CPPFLAGS   := -I$(INCLUDE) -I/opt/homebrew/opt/openblas/include
+CPPFLAGS   := -I$(INCLUDE)
+
+ifneq ($(findstring AppleBLAS,$(NEW)),)
+LDFLAGS    += -framework Accelerate
+else
+CPPFLAGS   += -I/opt/homebrew/opt/openblas/include
+LDFLAGS    += -L/opt/homebrew/opt/openblas/lib -lopenblas
+endif
 
 ifneq ($(findstring omp,$(NEW)),)
 OMP_PREFIX ?= /opt/homebrew/opt/libomp
@@ -54,7 +62,7 @@ test_MMult.x: $(TEST_OBJS) $(UTIL) parameters.h
 benchmark:
 	$(MAKE) all
 	echo "version = '$(NEW)';" > output_$(NEW).m
-	OMP_NUM_THREADS=$(BENCH_THREADS) GOTO_NUM_THREADS=$(BENCH_BLAS_THREADS) OPENBLAS_NUM_THREADS=$(BENCH_BLAS_THREADS) ./test_MMult.x >> output_$(NEW).m
+	OMP_NUM_THREADS=$(BENCH_THREADS) GOTO_NUM_THREADS=$(BENCH_BLAS_THREADS) OPENBLAS_NUM_THREADS=$(BENCH_BLAS_THREADS) VECLIB_MAXIMUM_THREADS=$(VECLIB_MAXIMUM_THREADS) ./test_MMult.x >> output_$(NEW).m
 
 run:
 ifneq ($(SKIP_OLD),1)

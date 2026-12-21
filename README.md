@@ -45,6 +45,7 @@ Wiki: https://github.com/flame/how-to-optimize-gemm/wiki
 | `MMult_omp_8x4_2.c` | Moves B packing into `InnerKernel`, with a private 16 KiB buffer per call reused across four-column panels. |
 | `MMult_OpenBLAS.c` | Calls OpenBLAS DGEMM with one thread. |
 | `MMult_OpenBLAS_mt.c` | Calls OpenBLAS DGEMM with the thread count selected by the benchmark environment. |
+| `MMult_AppleBLAS.c` | Calls Apple's Accelerate DGEMM directly, linked separately from OpenBLAS. |
 
 # Comparisons
 
@@ -100,6 +101,21 @@ described above.
 OpenMP compiler and linker flags automatically, using Homebrew's `libomp` at
 `/opt/homebrew/opt/libomp`. Override `OMP_PREFIX` if it is installed elsewhere.
 
+To compare against Apple Accelerate:
+
+```sh
+make -C src/HowToOptimizeGemm run OLD=MMult_omp_8x4_2 NEW=MMult_AppleBLAS VECLIB_MAXIMUM_THREADS=4
+conda run -n sci python src/HowToOptimizeGemm/PlotAll.py --nprocessors 4
+```
+
+Names containing `AppleBLAS` link Accelerate instead of OpenBLAS.
+`VECLIB_MAXIMUM_THREADS` (default: 4) requests a maximum thread count; Accelerate
+chooses how to execute each operation. The dashed plot line estimates NEON
+throughput using 16 double-precision FLOPs per cycle per processor at 4.05 GHz.
+It is not a whole-chip ceiling: matrix acceleration falls outside that model.
+Exceeding the line alone does not establish which instructions ran.
+Plots expand to include results above the estimate.
+
 ## Single-threaded benchmarks
 
 ### Against naive implementation
@@ -119,3 +135,9 @@ OpenMP compiler and linker flags automatically, using Homebrew's `libomp` at
 ### Against multi-threaded OpenBLAS
 
 ![Multi-threaded OpenBLAS versus OpenMP MMult 8×4 version 2](figures/compare_MMult_OpenBLAS_mt_MMult_omp_8x4_2.png)
+
+### Against Apple Accelerate
+
+![OpenMP MMult 8×4 version 2 versus Apple Accelerate](figures/compare_MMult_omp_8x4_2_MMult_AppleBLAS.png)
+
+Note that Apple's implementation goes beyond the theoretical peak due to the Apple Matrix Coprocessor and its undocumented AMX instruction set. Notably, AMX includes a 4x4 outer product instruction, which goes beyond any SIMD parallelization afforded by ARM NEON. [More details](https://github.com/corsix/amx).

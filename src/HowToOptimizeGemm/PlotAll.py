@@ -95,6 +95,7 @@ max_gflops = nflops_per_cycle * nprocessors * processor_clock_GHz
 fig, ax = plt.subplots()
 ax.plot(old_data[:, 0], old_data[:, 1], "bo-.", label="old:" + old.version)
 ax.plot(new_data[:, 0], new_data[:, 1], "r-*", label="new:" + new.version)
+ax.axhline(max_gflops, color="gray", linestyle="--", label="Estimated NEON peak")
 
 ax.set(
     xlabel="m = n = k",
@@ -105,7 +106,8 @@ ax.grid()
 ax.legend()
 
 ax.set_xlim((old_data[0, 0], old_data[-1, 0]))
-ax.set_ylim((0.0, max_gflops))
+measured_peak = max(old_data[:, 1].max(), new_data[:, 1].max())
+ax.set_ylim((0.0, max(max_gflops, measured_peak) * 1.1))
 
 fig.savefig(
     folder.parent.parent.resolve().joinpath(

@@ -1,6 +1,7 @@
 #include <stdio.h>
 // #include <malloc.h>
 #include <stdlib.h>
+#include <stdint.h>
 
 #include "parameters.h"
 
@@ -10,25 +11,59 @@ void copy_matrix(int, int, double *, int, double *, int );
 void random_matrix(int, int, double *, int);
 double compare_matrices( int, int, double *, int, double *, int );
 
-double dclock();
+double dclock(void);
+
+#if NSAMPLES < 1 || NWARMUP < 1
+#error "NSAMPLES and NWARMUP must be positive"
+#endif
+
+/* Reset C outside timing; inside a batch, reuse A/B/C and accumulate C += A*B. */
+static double time_batch(size_t iterations, int m, int n, int k,
+                         double *a, int lda, double *b, int ldb,
+                         double *c, int ldc, double *cold)
+{
+  copy_matrix(m, n, cold, ldc, c, ldc);
+  double start = dclock();
+  for (size_t iteration = 0; iteration < iterations; ++iteration)
+    MY_MMult(m, n, k, a, lda, b, ldb, c, ldc);
+  return dclock() - start;
+}
+
+static int compare_samples(const void *left, const void *right)
+{
+  double a = *(const double *) left, b = *(const double *) right;
+  return (a > b) - (a < b);
+}
+
+/* Linear interpolation between adjacent sorted samples, as in NumPy. */
+static double percentile(const double *samples, double fraction)
+{
+  double index = (NSAMPLES - 1) * fraction;
+  int lower = (int) index;
+  int upper = lower + (lower < NSAMPLES - 1);
+  return samples[lower] + (index - lower) * (samples[upper] - samples[lower]);
+}
 
 int main()
 {
   int 
     p, 
     m, n, k,
-    lda, ldb, ldc, 
-    rep;
+    lda, ldb, ldc;
 
   double
-    dtime, dtime_best,        
     gflops, 
     diff;
 
   double 
     *a, *b, *c, *cref, *cold;    
   
-  printf( "MY_MMult = [\n" );
+  if (WARMUP_SECONDS < 0.0 || BATCH_SECONDS <= 0.0) {
+    fprintf(stderr, "Invalid benchmark durations\n");
+    return EXIT_FAILURE;
+  }
+  /* Columns: size, median GFLOPS, correctness error, p25 GFLOPS, p75 GFLOPS. */
+  printf( "result_columns = [ 5 ];\nMY_MMult = [\n" );
     
   for ( p=PFIRST; p<=PLAST; p+=PINC ){
     m = ( M == -1 ? p : M );
@@ -67,26 +102,40 @@ int main()
 
     REF_MMult( m, n, k, a, lda, b, ldb, cref, ldc );
 
-    /* Time the "optimized" implementation */
-    for ( rep=0; rep<NREPEATS; rep++ ){
-      copy_matrix( m, n, cold, ldc, c, ldc );
-
-      /* Time your implementation */
-      dtime = dclock();
-
-      MY_MMult( m, n, k, a, lda, b, ldb, c, ldc );
-      
-      dtime = dclock() - dtime;
-
-      if ( rep==0 )
-	dtime_best = dtime;
-      else
-	dtime_best = ( dtime < dtime_best ? dtime : dtime_best );
-    }
-
+    /* Check one multiplication independently of repeated accumulation. */
+    copy_matrix( m, n, cold, ldc, c, ldc );
+    MY_MMult( m, n, k, a, lda, b, ldb, c, ldc );
     diff = compare_matrices( m, n, c, ldc, cref, ldc );
 
-    printf( "%d %le %le \n", p, gflops / dtime_best, diff );
+    /* Warm up after the serial reference, including the worker threads. */
+    double warmup_start = dclock();
+    for (size_t calls = 0; calls < NWARMUP ||
+                              dclock() - warmup_start < WARMUP_SECONDS; ++calls)
+      time_batch(1, m, n, k, a, lda, b, ldb, c, ldc, cold);
+
+    size_t iterations = 1;
+    while (time_batch(iterations, m, n, k, a, lda, b, ldb, c, ldc, cold)
+           < BATCH_SECONDS) {
+      if (iterations > SIZE_MAX / 2) {
+        fprintf(stderr, "Batch iteration count overflow\n");
+        return EXIT_FAILURE;
+      }
+      iterations *= 2;
+    }
+
+    double samples[NSAMPLES];
+    for (int sample = 0; sample < NSAMPLES; ++sample) {
+      double elapsed = time_batch(iterations, m, n, k, a, lda, b, ldb, c, ldc, cold);
+      if (!(elapsed > 0.0)) {
+        fprintf(stderr, "Nonpositive batch time\n");
+        return EXIT_FAILURE;
+      }
+      samples[sample] = gflops * (double) iterations / elapsed;
+    }
+    qsort(samples, NSAMPLES, sizeof(samples[0]), compare_samples);
+
+    printf( "%d %le %le %le %le\n", p, percentile(samples, 0.5), diff,
+            percentile(samples, 0.25), percentile(samples, 0.75) );
     fflush( stdout );
 
     free( a );

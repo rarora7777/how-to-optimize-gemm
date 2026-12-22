@@ -16,12 +16,13 @@ index p, given above.
 #define N -1
 #define K -1
 
-/* 
-In the test driver, each experiment is repeated NREPEATS times and
-the best time from these repeats is used to compute the performance
-*/
-
-#define NREPEATS 2
+/* Warm up each size, then report median GFLOPS and the 25th/75th
+ * percentiles across NSAMPLES calibrated batches. Durations are seconds.
+ */
+#define NWARMUP 5
+#define WARMUP_SECONDS 0.05
+#define BATCH_SECONDS 0.05
+#define NSAMPLES 9
 
 /* 
 Matrices A, B, and C are stored in two dimensional arrays with

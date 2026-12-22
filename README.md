@@ -114,7 +114,10 @@ chooses how to execute each operation. The dashed plot line estimates NEON
 throughput using 16 double-precision FLOPs per cycle per processor at 4.05 GHz.
 It is not a whole-chip ceiling: matrix acceleration falls outside that model.
 Exceeding the line alone does not establish which instructions ran.
-Plots expand to include results above the estimate.
+AppleBLAS plots expand to include results above the estimate. Other plots end
+at the single-core NEON estimate, or the multi-core estimate if either version
+uses OpenMP or multi-threaded OpenBLAS. `--nprocessors` sets the multi-core
+count (default: 4); single-threaded comparisons always use one core.
 
 ## Single-threaded benchmarks
 

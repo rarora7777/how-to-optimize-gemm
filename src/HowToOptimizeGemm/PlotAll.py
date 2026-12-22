@@ -8,14 +8,13 @@ import numpy as np
 # per clock cycle
 nflops_per_cycle = 16
 
-# Indicate the number of processors being used (in case you are using a
-# multicore or SMP)
+# Thread count for multi-threaded comparisons; single-threaded plots use one.
 arg_parser = argparse.ArgumentParser(description="Plot GEMM benchmark comparisons.")
 arg_parser.add_argument(
     "--nprocessors",
     type=int,
-    default=1,
-    help="number of processors used to calculate peak GFLOPS (default: 1)",
+    default=4,
+    help="processor count for multi-threaded comparisons (default: 4)",
 )
 args = arg_parser.parse_args()
 if args.nprocessors < 1:
@@ -87,27 +86,60 @@ folder = pathlib.Path(__file__).parent.resolve()
 old = Parser(folder.joinpath("output_old.m"))
 new = Parser(folder.joinpath("output_new.m"))
 
-old_data: np.ndarray = np.array(old.MY_MMult).reshape(-1, 3)
-new_data: np.ndarray = np.array(new.MY_MMult).reshape(-1, 3)
+def benchmark_data(result):
+    if result.attrs.get("result_columns") != [5]:
+        raise ValueError("Regenerate benchmark results with median and quartiles.")
+    return np.array(result.MY_MMult).reshape(-1, 5)
 
-max_gflops = nflops_per_cycle * nprocessors * processor_clock_GHz
+
+old_data = benchmark_data(old)
+new_data = benchmark_data(new)
+
+versions = (old.version, new.version)
+has_appleblas = any("AppleBLAS" in version for version in versions)
+is_multithreaded = has_appleblas or any(
+    "omp" in version or "OpenBLAS_mt" in version for version in versions
+)
+plot_processors = nprocessors if is_multithreaded else 1
+max_gflops = nflops_per_cycle * plot_processors * processor_clock_GHz
+
+reference_colors = {"OpenBLAS": "tab:green", "AppleBLAS": "tab:purple"}
+has_reference = any(
+    reference in version for reference in reference_colors for version in versions
+)
 
 fig, ax = plt.subplots()
-ax.plot(old_data[:, 0], old_data[:, 1], "bo-.", label="old:" + old.version)
-ax.plot(new_data[:, 0], new_data[:, 1], "r-*", label="new:" + new.version)
-ax.axhline(max_gflops, color="gray", linestyle="--", label="Estimated NEON peak")
+for name, result, data, style, progression_color in (
+    ("old", old, old_data, "o-.", "b"),
+    ("new", new, new_data, "*-", "r"),
+):
+    color = progression_color
+    if has_reference:
+        color = next((color for reference, color in reference_colors.items()
+                      if reference in result.version), "r")
+    label = result.version if has_reference else f"{name}:{result.version}"
+    ax.plot(data[:, 0], data[:, 1], style, color=color,
+            label=f"{label} (median, p25–75 range)")
+    ax.fill_between(data[:, 0], data[:, 3], data[:, 4], color=color,
+                    alpha=0.2)
+if has_appleblas:
+    ax.axhline(max_gflops, color="gray", linestyle="--", label="Estimated NEON peak")
 
 ax.set(
     xlabel="m = n = k",
     ylabel="GFLOPS/sec.",
-    title=f"OLD = {old.version}, NEW = {new.version}",
+    title=(f"{old.version} vs {new.version}" if has_reference
+           else f"OLD = {old.version}, NEW = {new.version}"),
 )
 ax.grid()
 ax.legend()
 
 ax.set_xlim((old_data[0, 0], old_data[-1, 0]))
-measured_peak = max(old_data[:, 1].max(), new_data[:, 1].max())
-ax.set_ylim((0.0, max(max_gflops, measured_peak) * 1.1))
+if has_appleblas:
+    measured_peak = max(data[:, 4].max() for data in (old_data, new_data))
+    ax.set_ylim((0.0, max(max_gflops, measured_peak) * 1.1))
+else:
+    ax.set_ylim((0.0, max_gflops))
 
 fig.savefig(
     folder.parent.parent.resolve().joinpath(

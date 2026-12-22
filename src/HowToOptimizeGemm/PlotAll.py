@@ -115,8 +115,10 @@ for name, result, data, style, progression_color in (
 ):
     color = progression_color
     if has_reference:
-        color = next((color for reference, color in reference_colors.items()
-                      if reference in result.version), "r")
+        reference = next((reference for reference in reference_colors
+                          if reference in result.version), None)
+        color = reference_colors[reference] if reference else "r"
+        style = "s--" if reference else "*-"
     label = result.version if has_reference else f"{name}:{result.version}"
     ax.plot(data[:, 0], data[:, 1], style, color=color,
             label=f"{label} (median, p25–75 range)")

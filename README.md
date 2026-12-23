@@ -43,6 +43,9 @@ Wiki: https://github.com/flame/how-to-optimize-gemm/wiki
 | `MMult_8x4_1.c` | Expands the microkernel to 8×4 and aligns packed buffers to 64 bytes. |
 | `MMult_omp_8x4_1.c` | Divides eight-row-aligned ranges evenly across OpenMP workers, uses 128-row blocks, shares packed B, and requests user-initiated QoS on each worker. |
 | `MMult_omp_8x4_2.c` | Moves B packing into `InnerKernel`, with a private 16 KiB buffer per call reused across four-column panels. |
+| `MMult_omp_8x4_3.c` | Keeps one OpenMP team across ordered K panels, with shared B packed by one worker and synchronized before reuse. |
+| `MMult_omp_8x4_4.c` | Distributes shared B packing across the persistent OpenMP team using four-column panels. |
+| `MMult_omp_8x4_5.c` | Allocates aligned B workspace sized to `n × min(k, kc)` per multiplication, removing the fixed 1600-column buffer capacity. |
 | `MMult_OpenBLAS.c` | Calls OpenBLAS DGEMM with one thread. |
 | `MMult_OpenBLAS_mt.c` | Calls OpenBLAS DGEMM with the thread count selected by the benchmark environment. |
 | `MMult_AppleBLAS.c` | Calls Apple's Accelerate DGEMM directly, linked separately from OpenBLAS. |
@@ -137,10 +140,10 @@ count (default: 4); single-threaded comparisons always use one core.
 
 ### Against multi-threaded OpenBLAS
 
-![Multi-threaded OpenBLAS versus OpenMP MMult 8×4 version 2](figures/compare_MMult_OpenBLAS_mt_MMult_omp_8x4_2.png)
+![OpenMP MMult 8×4 version 4 versus multi-threaded OpenBLAS](figures/compare_MMult_omp_8x4_4_MMult_OpenBLAS_mt.png)
 
 ### Against Apple Accelerate
 
-![OpenMP MMult 8×4 version 2 versus Apple Accelerate](figures/compare_MMult_omp_8x4_2_MMult_AppleBLAS.png)
+![OpenMP MMult 8×4 version 4 versus Apple Accelerate](figures/compare_MMult_omp_8x4_4_MMult_AppleBLAS.png)
 
 Note that Apple's implementation goes beyond the theoretical peak due to the Apple Matrix Coprocessor and its undocumented AMX instruction set. Notably, AMX includes a 4x4 outer product instruction, which goes beyond any SIMD parallelization afforded by ARM NEON. [More details](https://github.com/corsix/amx).

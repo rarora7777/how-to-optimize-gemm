@@ -49,6 +49,9 @@ void MY_MMult(int m, int n, int k, double *a, int lda,
       for (int j = 0; j < n; j += 4)
         PackMatrixB(pb, &B(p, j), ldb, &packedB[j * pb]);
 
+      // Implicit barrier here (due to omp for) ensures all threads have packed the B panel before 
+      // computing the corresponding C panel using it.
+
       for (int i = row_start; i < row_end; i += mc)
       {
         int ib = min(row_end - i, mc);

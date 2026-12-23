@@ -52,6 +52,34 @@ Wiki: https://github.com/flame/how-to-optimize-gemm/wiki
 
 # Comparisons
 
+## Single-threaded benchmarks
+
+### Against naive implementation
+
+![MMult0 versus MMult 8×4](figures/compare_MMult0_MMult_8x4_1.png)
+
+### Against OpenBLAS
+
+![MMult 8×4 versus Open BLAS](figures/compare_MMult_8x4_1_MMult_OpenBLAS.png)
+
+## Multi-threaded benchmarks
+
+### Against naive implementation
+
+![MMult0 versus OpenMP MMult 8×4 version 4](figures/compare_MMult0_MMult_omp_8x4_4.png)
+
+### Against multi-threaded OpenBLAS
+
+![OpenMP MMult 8×4 version 4 versus multi-threaded OpenBLAS](figures/compare_MMult_omp_8x4_4_MMult_OpenBLAS_mt.png)
+
+### Against Apple Accelerate
+
+![OpenMP MMult 8×4 version 4 versus Apple Accelerate](figures/compare_MMult_omp_8x4_4_MMult_AppleBLAS.png)
+
+Note that Apple's implementation goes beyond the theoretical peak due to the Apple Matrix Coprocessor and its undocumented AMX instruction set. Notably, AMX includes a 4x4 outer product instruction, which goes beyond any SIMD parallelization afforded by ARM NEON. [More details](https://github.com/corsix/amx).
+
+## Building
+
 Run a comparison from the repository root, passing implementation names without
 the `.c` extension:
 
@@ -95,14 +123,9 @@ Names containing `OpenBLAS_mt` use `OPENBLAS_NUM_THREADS` (default: 4):
 make -C src/HowToOptimizeGemm run OLD=MMult_omp_8x4_1 NEW=MMult_OpenBLAS_mt OPENBLAS_NUM_THREADS=4
 ```
 
-For these names, the benchmark also sets `OMP_NUM_THREADS` and `GOTO_NUM_THREADS`
-to the same count to support different OpenBLAS threading backends. Other
-implementations run with these thread counts set to 1, except the `omp` versions
-described above.
+For these names, the benchmark also sets `OMP_NUM_THREADS` and `GOTO_NUM_THREADS` to the same count to support different OpenBLAS threading backends. Other implementations run with these thread counts set to 1, except the `omp` versions described above.
 
-`MMult_OpenBLAS` remains single-threaded. Names containing lowercase `omp` also enable
-OpenMP compiler and linker flags automatically, using Homebrew's `libomp` at
-`/opt/homebrew/opt/libomp`. Override `OMP_PREFIX` if it is installed elsewhere.
+Names containing lowercase `omp` also enable OpenMP compiler and linker flags automatically, using Homebrew's `libomp` at `/opt/homebrew/opt/libomp`. Override `OMP_PREFIX` if it is installed elsewhere.
 
 To compare against Apple Accelerate:
 
@@ -111,39 +134,4 @@ make -C src/HowToOptimizeGemm run OLD=MMult_omp_8x4_2 NEW=MMult_AppleBLAS VECLIB
 conda run -n sci python src/HowToOptimizeGemm/PlotAll.py --nprocessors 4
 ```
 
-Names containing `AppleBLAS` link Accelerate instead of OpenBLAS.
-`VECLIB_MAXIMUM_THREADS` (default: 4) requests a maximum thread count; Accelerate
-chooses how to execute each operation. The dashed plot line estimates NEON
-throughput using 16 double-precision FLOPs per cycle per processor at 4.05 GHz.
-It is not a whole-chip ceiling: matrix acceleration falls outside that model.
-Exceeding the line alone does not establish which instructions ran.
-AppleBLAS plots expand to include results above the estimate. Other plots end
-at the single-core NEON estimate, or the multi-core estimate if either version
-uses OpenMP or multi-threaded OpenBLAS. `--nprocessors` sets the multi-core
-count (default: 4); single-threaded comparisons always use one core.
-
-## Single-threaded benchmarks
-
-### Against naive implementation
-
-![MMult0 versus MMult 8×4](figures/compare_MMult0_MMult_8x4_1.png)
-
-### Against OpenBLAS
-
-![MMult 8×4 versus Open BLAS](figures/compare_MMult_8x4_1_MMult_OpenBLAS.png)
-
-## Multi-threaded benchmarks
-
-### Against naive implementation
-
-![MMult0 versus OpenMP MMult 8×4 version 2](figures/compare_MMult0_MMult_omp_8x4_2.png)
-
-### Against multi-threaded OpenBLAS
-
-![OpenMP MMult 8×4 version 4 versus multi-threaded OpenBLAS](figures/compare_MMult_omp_8x4_4_MMult_OpenBLAS_mt.png)
-
-### Against Apple Accelerate
-
-![OpenMP MMult 8×4 version 4 versus Apple Accelerate](figures/compare_MMult_omp_8x4_4_MMult_AppleBLAS.png)
-
-Note that Apple's implementation goes beyond the theoretical peak due to the Apple Matrix Coprocessor and its undocumented AMX instruction set. Notably, AMX includes a 4x4 outer product instruction, which goes beyond any SIMD parallelization afforded by ARM NEON. [More details](https://github.com/corsix/amx).
+Names containing `AppleBLAS` link Accelerate instead of OpenBLAS. `VECLIB_MAXIMUM_THREADS` (default: 4) requests a maximum thread count; Accelerate chooses how to execute each operation. The dashed plot line estimates NEON throughput using 16 double-precision FLOPs per cycle per processor at 4.05 GHz.
